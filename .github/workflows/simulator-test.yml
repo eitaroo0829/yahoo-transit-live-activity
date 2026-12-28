@@ -2,7 +2,7 @@ name: Simulator test (free)
 on: [workflow_dispatch]
 jobs:
   test:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -21,12 +21,12 @@ jobs:
         run: |
           xcodebuild test -project YahooTransit.xcodeproj -scheme YahooTransit \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES | tail -40
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES | tail -40
       - name: Build and install on simulator
         run: |
           xcodebuild -project YahooTransit.xcodeproj -scheme YahooTransit \
             -sdk iphonesimulator -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES build | tail -5
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build | tail -5
           APP=$(find build -name "YahooTransit.app" -path "*iphonesimulator*" | head -1)
           xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP"
           xcrun simctl launch "${{ steps.sim.outputs.udid }}" jp.example.yahoo-transit
