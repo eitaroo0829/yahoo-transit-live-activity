@@ -22,6 +22,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: jp.example.yahoo-transit
+        GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates: YES
         INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "停車駅案内の現在位置表示に使います"
@@ -38,6 +39,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: jp.example.yahoo-transit.widgets
+        GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   YahooTransitTests:
