@@ -22,6 +22,10 @@ struct TransitActivityAttributes: ActivityAttributes {
         var gpsActive: Bool          // GPS補正中（NAVITIMEのGPSバッジ相当）
         var delayText: String?       // 遅延情報（別系統チェックの結果）
         var progress: Double = 0     // 区間内の現在位置（0〜1、駅間を補間）
+        var gpsNote: String? = nil   // GPS補正できない理由（時刻表表示中など）
+        var showTransferGuide: Bool = false // 降車2分前〜降車まで乗り換え案内を強調
+        var exitNote: String? = nil  // 目的駅の出口メモ（登録済みの場合）
+        var isLateNight: Bool = false // 深夜帯の経路（終電とは断定しない）
     }
 
     var routeURL: String         // Yahoo!乗換案内のルートURL（タップで開く）

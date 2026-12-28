@@ -8,6 +8,12 @@ struct ContentView: View {
     @State private var pastedText = ""
     @State private var message: String?
     @State private var isLoading = false
+    @State private var exitNotes: [String: String] = ExitNoteStore.all()
+    @State private var newExitStation = ""
+    @State private var newExitNote = ""
+    @AppStorage(SavedRouteStore.lastKey) private var lastSharedText = ""
+    @AppStorage(SavedRouteStore.regularKey) private var regularSharedText = ""
+    @AppStorage(SavedRouteStore.regularNameKey) private var regularName = ""
 
     var body: some View {
         NavigationStack {
@@ -30,6 +36,52 @@ struct ContentView: View {
                             .foregroundStyle(delay.isDelayed ? .red : .secondary)
                     }
                 }
+                Section("ワンタップ開始") {
+                    if !regularSharedText.isEmpty {
+                        Button("\(regularName.isEmpty ? "定期区間" : regularName)を開始") {
+                            Task { await startSaved(regularSharedText) }
+                        }
+                        .disabled(isLoading)
+                    }
+                    if !lastSharedText.isEmpty {
+                        Button("前回の経路を再開") {
+                            Task { await startSaved(lastSharedText) }
+                        }
+                        .disabled(isLoading)
+                    }
+                    if regularSharedText.isEmpty && lastSharedText.isEmpty {
+                        Text("一度共有から開始すると、ここから再開できます")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("保存した経路は今日の同じ時刻で開始します")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Section("降車駅の出口メモ") {
+                    ForEach(exitNotes.keys.sorted(), id: \.self) { station in
+                        HStack {
+                            Text(station).bold()
+                            Text(exitNotes[station] ?? "")
+                            Spacer()
+                            Button("削除", role: .destructive) {
+                                exitNotes.removeValue(forKey: station)
+                                ExitNoteStore.save(exitNotes)
+                            }
+                            .font(.caption)
+                        }
+                    }
+                    TextField("駅名（例：渋谷）", text: $newExitStation)
+                    TextField("出口メモ（例：ハチ公口）", text: $newExitNote)
+                    Button("出口メモを登録") {
+                        let station = newExitStation.trimmingCharacters(in: .whitespaces)
+                        let note = newExitNote.trimmingCharacters(in: .whitespaces)
+                        guard !station.isEmpty, !note.isEmpty else { return }
+                        exitNotes[station] = note
+                        ExitNoteStore.save(exitNotes)
+                        newExitStation = ""
+                        newExitNote = ""
+                    }
+                    .disabled(newExitStation.isEmpty || newExitNote.isEmpty)
+                }
                 Section("共有テキストを貼って開始") {
                     TextEditor(text: $pastedText)
                         .frame(minHeight: 120)
@@ -37,6 +89,12 @@ struct ContentView: View {
                         Task { await startFromPaste() }
                     }
                     .disabled(pastedText.isEmpty || isLoading)
+                    TextField("定期区間の名前（例：通勤）", text: $regularName)
+                    Button("貼ったテキストを定期区間として保存") {
+                        regularSharedText = pastedText
+                        message = "定期区間として保存しました"
+                    }
+                    .disabled(pastedText.isEmpty)
                 }
                 if let message {
                     Section { Text(message).font(.caption) }
@@ -47,9 +105,22 @@ struct ContentView: View {
         }
     }
 
+    private func startSaved(_ text: String) async {
+        isLoading = true
+        defer { isLoading = false }
+        if let route = await YahooShareParser.fetchRoute(sharedText: text) {
+            let shifted = route.shiftedToToday()
+            engine.start(route: shifted)
+            message = "\(shifted.departText) → \(shifted.arriveText) の案内を表示しました"
+        } else {
+            message = "保存した経路を読み取れませんでした"
+        }
+    }
+
     private func startFromPaste() async {
         isLoading = true
         defer { isLoading = false }
+        SavedRouteStore.saveLast(pastedText)
         if let route = await YahooShareParser.fetchRoute(sharedText: pastedText) {
             engine.start(route: route)
             message = "\(route.departText) → \(route.arriveText) の案内を表示しました"

@@ -62,6 +62,9 @@ private struct LockScreenView: View {
             if context.state.phase == "arrived" {
                 Text("\(context.attributes.finalStation)駅に到着しました")
                     .font(.title3.bold())
+                if let exitNote = context.state.exitNote {
+                    Text("出口：\(exitNote)").font(.headline.bold())
+                }
             } else if context.state.phase == "beforeBoarding" || context.state.phase == "transfer" {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(context.state.stations.first ?? "")駅 \(context.state.platform.map { $0 + "番線" } ?? "")")
@@ -95,8 +98,37 @@ private struct LockScreenView: View {
                     alightStation: context.state.alightStation,
                     progress: context.state.progress
                 )
+                if context.state.showTransferGuide {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(context.state.alightStation)で乗り換え\(context.state.transferPlatform.map { " \($0)番線" } ?? "")")
+                            .font(.title3.bold())
+                        if let depart = context.state.transferDepartDate {
+                            HStack(spacing: 4) {
+                                Text("発車まであと")
+                                Text(depart, style: .timer).monospacedDigit()
+                            }
+                            .font(.headline.bold())
+                        }
+                        if let line = context.state.transferLine {
+                            Text(line).font(.caption.bold())
+                        }
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.orange.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+                }
+                if let exitNote = context.state.exitNote {
+                    Text("出口：\(exitNote)").font(.headline.bold())
+                }
                 if let delay = context.state.delayText {
                     Text(delay).font(.caption.bold()).foregroundStyle(.red)
+                }
+                if context.state.isLateNight {
+                    Text("深夜帯の経路です（終電かどうかは未確認）")
+                        .font(.caption.bold()).foregroundStyle(.orange)
+                }
+                if let gpsNote = context.state.gpsNote {
+                    Text(gpsNote).font(.caption2).foregroundStyle(.gray)
                 }
             }
         }
@@ -139,7 +171,8 @@ private struct ExpandedView: View {
             StationDiagram(
                 stations: context.state.stations,
                 nextIndex: context.state.nextIndex,
-                alightStation: context.state.alightStation
+                alightStation: context.state.alightStation,
+                progress: context.state.progress
             )
         }
         .padding(.horizontal, 8)

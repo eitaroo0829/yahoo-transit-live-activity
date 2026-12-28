@@ -72,6 +72,56 @@ final class ParserTests: XCTestCase {
         XCTAssertNil(YahooShareParser.parseShareText("ただの文章"))
     }
 
+    func testExtractCoordinates() {
+        // 実ページ相当の地図リンク断片（日吉・武蔵小杉・渋谷の順）
+        let html = """
+        <a href="https://map.yahoo.co.jp/place?gid=&amp;lon=139.64675555074925&amp;lat=35.553058121091595&amp;zoom=16&amp;.f=transit">日吉</a>
+        <a href="https://map.yahoo.co.jp/place?gid=&amp;lon=139.66122519253483&amp;lat=35.57533220735877&amp;zoom=16&amp;.f=transit">武蔵小杉</a>
+        <a href="https://map.yahoo.co.jp/place?gid=&amp;lon=139.70177279555548&amp;lat=35.658516119333086&amp;zoom=16&amp;.f=transit">渋谷</a>
+        <a href="https://map.yahoo.co.jp/place?gid=">座標なし</a>
+        """
+        let coords = YahooShareParser.extractCoordinates(html: html)
+        XCTAssertEqual(coords.count, 3)
+        XCTAssertEqual(coords[0].latitude, 35.553058121091595, accuracy: 0.000001)
+        XCTAssertEqual(coords[0].longitude, 139.64675555074925, accuracy: 0.000001)
+        XCTAssertEqual(coords[2].latitude, 35.658516119333086, accuracy: 0.000001)
+        var route = YahooShareParser.parseShareText(sample)!
+        route.applyCoordinates(coords)
+        XCTAssertEqual(route.legs[0].fromCoordinate, coords[0])
+        XCTAssertEqual(route.legs[0].toCoordinate, coords[1])
+        XCTAssertEqual(route.legs[1].toCoordinate, coords[2])
+        // 数が合わない場合は割り当てない
+        var route2 = YahooShareParser.parseShareText(sample)!
+        route2.applyCoordinates([coords[0]])
+        XCTAssertNil(route2.legs[0].fromCoordinate)
+    }
+
+    func testGeoProjection() {
+        let from = StationCoordinate(latitude: 35.553058121091595, longitude: 139.64675555074925)
+        let to = StationCoordinate(latitude: 35.57533220735877, longitude: 139.66122519253483)
+        let mid = GeoProjection.project(
+            latitude: (from.latitude + to.latitude) / 2,
+            longitude: (from.longitude + to.longitude) / 2, from: from, to: to)
+        XCTAssertEqual(mid.fraction, 0.5, accuracy: 0.01)
+        XCTAssertLessThan(mid.distanceMeters, 100)
+        // 線分から大きく離れた地点（約10km北）
+        let far = GeoProjection.project(
+            latitude: from.latitude + 0.09, longitude: from.longitude, from: from, to: to)
+        XCTAssertGreaterThan(far.distanceMeters, 3000)
+    }
+
+    func testLateNight() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        func date(hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: hour))!
+        }
+        XCTAssertTrue(RouteEngine.isLateNight(arrival: date(hour: 23)))
+        XCTAssertTrue(RouteEngine.isLateNight(arrival: date(hour: 1)))
+        XCTAssertFalse(RouteEngine.isLateNight(arrival: date(hour: 22)))
+        XCTAssertFalse(RouteEngine.isLateNight(arrival: date(hour: 14)))
+    }
+
     func testStopStationsApply() {
         var route = YahooShareParser.parseShareText(sample)!
         route.applyStopStations([

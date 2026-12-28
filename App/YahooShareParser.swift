@@ -25,8 +25,11 @@ enum YahooShareParser {
         guard var candidate = parseShareText(sharedText) else { return nil }
         if let url = extractRouteURL(from: sharedText) {
             candidate.routeURL = url.absoluteString
-            if let stops = await fetchStopStations(url: url) {
-                candidate.applyStopStations(stops)
+            if let html = await fetchHTML(url: url) {
+                if let stops = parseStopStations(html: html) {
+                    candidate.applyStopStations(stops)
+                }
+                candidate.applyCoordinates(extractCoordinates(html: html))
             }
         }
         return candidate
@@ -183,12 +186,32 @@ enum YahooShareParser {
         let fmt = DateFormatter()
         fmt.timeZone = TimeZone(identifier: "Asia/Tokyo")
         fmt.dateFormat = "HH:mm"
-        return RouteCandidate(
+        var candidate = RouteCandidate(
             departText: fmt.string(from: first.stopDates.first ?? Date()),
             arriveText: fmt.string(from: last.stopDates.last ?? Date()),
             summary: legs.map(\.lineLabel).joined(separator: " → "),
             legs: legs,
             routeURL: url.absoluteString)
+        candidate.applyCoordinates(extractCoordinates(html: html))
+        return candidate
+    }
+
+    /// 経路ページ内の地図リンク（map.yahoo.co.jp/place?lon=...&lat=...）から
+    /// 駅座標を出現順に取り出す。区間端点駅の順に並ぶ（実測確認済み）。
+    static func extractCoordinates(html: String) -> [StationCoordinate] {
+        let pattern = #"map\.yahoo\.co\.jp/place\?[^<>]*?lon=([0-9.]+)(?:&amp;|&)lat=([0-9.]+)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        var result: [StationCoordinate] = []
+        for match in regex.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
+            guard match.numberOfRanges == 3,
+                  let lonRange = Range(match.range(at: 1), in: html),
+                  let latRange = Range(match.range(at: 2), in: html),
+                  let lon = Double(html[lonRange]), let lat = Double(html[latRange])
+            else { continue }
+            let coord = StationCoordinate(latitude: lat, longitude: lon)
+            if result.last != coord { result.append(coord) }
+        }
+        return result
     }
 
     // MARK: - 共通
