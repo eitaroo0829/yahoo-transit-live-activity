@@ -2,7 +2,7 @@ name: Simulator test (free)
 on: [workflow_dispatch]
 jobs:
   test:
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +16,7 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9]" | head -1 | grep -oE "[0-9A-F-]{36}")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b || true
       - name: Unit tests on simulator
         run: |
           xcodebuild test -project YahooTransit.xcodeproj -scheme YahooTransit \
