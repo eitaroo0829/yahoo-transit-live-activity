@@ -4,11 +4,15 @@ on:
   push:
     branches: [main]
     paths-ignore: ['.github/**']
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
 jobs:
   ipa:
     runs-on: macos-26-intel
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install XcodeGen
         run: curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip && unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen && sudo cp /tmp/xcodegen/xcodegen/bin/xcodegen /usr/local/bin/ && sudo cp -R /tmp/xcodegen/xcodegen/share /usr/local/ 2>/dev/null; xcodegen --version
       - name: Generate project
@@ -25,7 +29,14 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/YahooTransit.app Payload/
           zip -qr YahooTransit-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - name: Checksum
+        run: shasum -a 256 YahooTransit-unsigned.ipa | tee YahooTransit-unsigned.ipa.sha256
+      - uses: actions/attest-build-provenance@8beda2b7ed98355c0e97c0a63bec38ae472e66c4 # v4
+        with:
+          subject-path: YahooTransit-unsigned.ipa
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: YahooTransit-unsigned-ipa
-          path: YahooTransit-unsigned.ipa
+          path: |
+            YahooTransit-unsigned.ipa
+            YahooTransit-unsigned.ipa.sha256

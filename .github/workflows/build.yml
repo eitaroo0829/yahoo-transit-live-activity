@@ -2,11 +2,13 @@ name: Build check (no Mac needed)
 on:
   workflow_dispatch:
   push:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: macos-26-intel
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install XcodeGen
         run: curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip && unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen && sudo cp /tmp/xcodegen/xcodegen/bin/xcodegen /usr/local/bin/ && sudo cp -R /tmp/xcodegen/xcodegen/share /usr/local/ 2>/dev/null; xcodegen --version
       - name: Generate project
