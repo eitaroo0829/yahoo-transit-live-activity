@@ -10,20 +10,27 @@ jobs:
         run: curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip && unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen && sudo cp /tmp/xcodegen/xcodegen/bin/xcodegen /usr/local/bin/ && sudo cp -R /tmp/xcodegen/xcodegen/share /usr/local/ 2>/dev/null; xcodegen --version
       - name: Generate project
         run: xcodegen generate
-      - name: Pick simulator
+      - name: Create and boot simulator
         id: sim
+        timeout-minutes: 8
         run: |
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9]" | head -1 | grep -oE "[0-9A-F-]{36}")
+          RUNTIME=$(xcrun simctl list runtimes | grep -E "^iOS" | tail -1 | grep -oE "com.apple.CoreSimulator.SimRuntime.[A-Za-z0-9.-]+")
+          echo "runtime=$RUNTIME"
+          UDID=$(xcrun simctl create "CI iPhone" "iPhone 17" "$RUNTIME")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
+          xcrun simctl boot "$UDID"
+          timeout 240 xcrun simctl bootstatus "$UDID" -b || echo "bootstatus timed out, continuing"
+          xcrun simctl list devices | grep "$UDID"
       - name: Unit tests on simulator
+        timeout-minutes: 20
         run: |
           set -o pipefail; xcodebuild test -project YahooTransit.xcodeproj -scheme YahooTransit \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES | tail -40
+            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES 2>&1 | grep -E "Test Suite|Test Case|TEST|error:|BUILD" | tail -40
       - name: Build and install on simulator
+        timeout-minutes: 10
         run: |
-          xcodebuild -project YahooTransit.xcodeproj -scheme YahooTransit \
+          set -o pipefail; xcodebuild -project YahooTransit.xcodeproj -scheme YahooTransit \
             -sdk iphonesimulator -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES build | tail -5
           APP=$(find build -name "YahooTransit.app" -path "*iphonesimulator*" | head -1)
