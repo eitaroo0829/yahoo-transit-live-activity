@@ -19,29 +19,38 @@ targets:
       - Shared
     dependencies:
       - target: YahooTransitWidgets
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: 停車駅案内
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        NSLocationAlwaysAndWhenInUseUsageDescription: 停車駅案内の現在位置表示に使います
+        NSLocationWhenInUseUsageDescription: 停車駅案内の現在位置表示に使います
+        UIBackgroundModes: [location]
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [yahoo-transit]
+        UILaunchScreen: {}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: jp.example.yahoo-transit
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_NSSupportsLiveActivities: YES
-        INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates: YES
-        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "停車駅案内の現在位置表示に使います"
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "停車駅案内の現在位置表示に使います"
-        INFOPLIST_KEY_UIBackgroundModes: "location"
-        INFOPLIST_KEY_CFBundleURLTypes:
-          - CFBundleURLSchemes: ["yahoo-transit"]
   YahooTransitWidgets:
     type: app-extension
     platform: iOS
     sources:
       - Widgets
       - Shared
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: 停車駅案内
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: jp.example.yahoo-transit.widgets
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   YahooTransitTests:
     type: bundle.unit-test
     platform: iOS

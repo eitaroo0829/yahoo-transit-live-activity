@@ -19,7 +19,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b || true
       - name: Unit tests on simulator
         run: |
-          xcodebuild test -project YahooTransit.xcodeproj -scheme YahooTransit \
+          set -o pipefail; xcodebuild test -project YahooTransit.xcodeproj -scheme YahooTransit \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES | tail -40
       - name: Build and install on simulator
