@@ -4,7 +4,11 @@ import SwiftUI
 struct YahooTransitApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            if ProcessInfo.processInfo.arguments.contains("-preview") {
+                PreviewView()
+            } else {
+                ContentView()
+            }
         }
     }
 }

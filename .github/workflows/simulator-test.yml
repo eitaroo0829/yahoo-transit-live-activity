@@ -8,6 +8,12 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: No implicit text colors (dark mode white-on-white guard)
+        run: |
+          if grep -rn '\.primary' Widgets Shared; then
+            echo 'ERROR: implicit color found; specify text colors explicitly'; exit 1
+          fi
+          echo 'color check OK'
       - name: Install XcodeGen
         run: curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip && unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen && sudo cp /tmp/xcodegen/xcodegen/bin/xcodegen /usr/local/bin/ && sudo cp -R /tmp/xcodegen/xcodegen/share /usr/local/ 2>/dev/null; xcodegen --version
       - name: Generate project
@@ -37,10 +43,17 @@ jobs:
             CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES build | tail -5
           APP=$(find build -name "YahooTransit.app" -path "*iphonesimulator*" | head -1)
           xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP"
-          xcrun simctl launch "${{ steps.sim.outputs.udid }}" jp.example.yahoo-transit
+          xcrun simctl launch "${{ steps.sim.outputs.udid }}" jp.example.yahoo-transit -preview
           sleep 5
-          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot simulator-home.png
+          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot preview-light.png
+          xcrun simctl ui "${{ steps.sim.outputs.udid }}" appearance dark
+          xcrun simctl terminate "${{ steps.sim.outputs.udid }}" jp.example.yahoo-transit || true
+          xcrun simctl launch "${{ steps.sim.outputs.udid }}" jp.example.yahoo-transit -preview
+          sleep 5
+          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot preview-dark.png
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: simulator-screenshot
-          path: simulator-home.png
+          path: |
+            preview-light.png
+            preview-dark.png

@@ -17,6 +17,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: No implicit text colors (dark mode white-on-white guard)
+        run: |
+          if grep -rn '\.primary' Widgets Shared; then
+            echo 'ERROR: implicit color found'; exit 1
+          fi
       - name: Install XcodeGen
         run: curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip && unzip -qo /tmp/xcodegen.zip -d /tmp/xcodegen && sudo cp /tmp/xcodegen/xcodegen/bin/xcodegen /usr/local/bin/ && sudo cp -R /tmp/xcodegen/xcodegen/share /usr/local/ 2>/dev/null; xcodegen --version
       - name: Generate project
