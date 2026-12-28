@@ -17,12 +17,9 @@ struct StartTransitIntent: LiveActivityIntent {
     init(sharedText: String) { self.sharedText = sharedText }
 
     func perform() async throws -> some IntentResult {
-        guard let url = YahooShareParser.extractRouteURL(from: sharedText) else {
-            return .result()
-        }
-        if let candidate = try? await YahooShareParser.fetchRoute(url: url) {
+        if let candidate = await YahooShareParser.fetchRoute(sharedText: sharedText) {
             await MainActor.run {
-                RouteEngine.shared.start(candidate: candidate)
+                RouteEngine.shared.start(route: candidate)
             }
         }
         return .result()

@@ -40,3 +40,14 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: jp.example.yahoo-transit.widgets
         INFOPLIST_KEY_NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  YahooTransitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: YahooTransit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: jp.example.yahoo-transit.tests
+        GENERATE_INFOPLIST_FILE: YES

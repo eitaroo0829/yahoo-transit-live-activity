@@ -1,0 +1,36 @@
+name: Simulator test (free)
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9]" | head -1 | grep -oE "[0-9A-F-]{36}")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+      - name: Unit tests on simulator
+        run: |
+          xcodebuild test -project YahooTransit.xcodeproj -scheme YahooTransit \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO | tail -30
+      - name: Build and install on simulator
+        run: |
+          xcodebuild -project YahooTransit.xcodeproj -scheme YahooTransit \
+            -sdk iphonesimulator -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -5
+          APP=$(find build -name "YahooTransit.app" -path "*iphonesimulator*" | head -1)
+          xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP"
+          xcrun simctl launch "${{ steps.sim.outputs.udid }}" jp.example.yahoo-transit
+          sleep 5
+          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot simulator-home.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshot
+          path: simulator-home.png

@@ -37,12 +37,14 @@ private struct LockScreenView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(context.attributes.trainType)
+                if !context.state.trainType.isEmpty {
+                Text(context.state.trainType)
                     .font(.caption.bold())
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(.black, in: RoundedRectangle(cornerRadius: 4))
                     .foregroundStyle(.white)
-                Text(context.attributes.lineLabel)
+                }
+                Text(context.state.lineLabel)
                     .font(.subheadline.bold())
                 Spacer()
                 if context.state.gpsActive {
@@ -54,8 +56,24 @@ private struct LockScreenView: View {
                 }
             }
             if context.state.phase == "arrived" {
-                Text("\(context.attributes.alightStation)駅に到着しました")
+                Text("\(context.attributes.finalStation)駅に到着しました")
                     .font(.title3.bold())
+            } else if context.state.phase == "beforeBoarding" || context.state.phase == "transfer" {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(context.state.stations.first ?? "")駅 \(context.state.platform.map { $0 + "番線" } ?? "")")
+                        .font(.title3.bold())
+                    HStack(spacing: 4) {
+                        Text(context.state.departureDate, style: .time)
+                        Text("発車まであと")
+                        Text(context.state.departureDate, style: .timer)
+                    }
+                    .font(.subheadline)
+                }
+                StationDiagram(
+                    stations: context.state.stations,
+                    nextIndex: context.state.nextIndex,
+                    alightStation: context.state.alightStation
+                )
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("次は").font(.subheadline)
@@ -66,10 +84,27 @@ private struct LockScreenView: View {
                     Text("着").font(.caption)
                 }
                 StationDiagram(
-                    stations: context.attributes.stations,
+                    stations: context.state.stations,
                     nextIndex: context.state.nextIndex,
-                    alightStation: context.attributes.alightStation
+                    alightStation: context.state.alightStation
                 )
+                if let transfer = context.state.transferLine {
+                    HStack(spacing: 4) {
+                        Text("\(context.state.alightStation)で乗り換え")
+                        Text(transfer)
+                        if let platform = context.state.transferPlatform {
+                            Text("\(platform)番線")
+                        }
+                        if let depart = context.state.transferDepartDate {
+                            Text(depart, style: .time)
+                            Text("発")
+                        }
+                    }
+                    .font(.caption.bold())
+                }
+                if let delay = context.state.delayText {
+                    Text(delay).font(.caption.bold()).foregroundStyle(.red)
+                }
             }
         }
         .padding(14)
@@ -77,9 +112,9 @@ private struct LockScreenView: View {
     }
 
     private var nextStation: String {
-        let stations = context.attributes.stations
+        let stations = context.state.stations
         guard stations.indices.contains(context.state.nextIndex) else {
-            return context.attributes.alightStation
+            return context.state.alightStation
         }
         return stations[context.state.nextIndex]
     }
@@ -92,7 +127,7 @@ private struct ExpandedView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "tram.fill").foregroundStyle(.green)
-                Text("\(context.attributes.alightStation)駅で降車")
+                Text("\(context.state.alightStation)駅で降車")
                     .font(.subheadline.bold())
                 Spacer()
                 if context.state.gpsActive {
@@ -106,9 +141,9 @@ private struct ExpandedView: View {
             }
             .font(.caption)
             StationDiagram(
-                stations: context.attributes.stations,
+                stations: context.state.stations,
                 nextIndex: context.state.nextIndex,
-                alightStation: context.attributes.alightStation
+                alightStation: context.state.alightStation
             )
         }
         .padding(.horizontal, 8)
