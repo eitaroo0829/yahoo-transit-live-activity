@@ -194,6 +194,11 @@ enum YahooShareParser {
     // MARK: - 共通
 
     private static func fetchHTML(url: URL) async -> String? {
+        // 共有テキスト中の任意URLを開かない。Yahoo系ホストのみ許可する
+        let allowedHosts = ["yahoo.jp", "transit.yahoo.co.jp", "approach.yahoo.co.jp"]
+        guard url.scheme == "https", let host = url.host,
+              allowedHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) })
+        else { return nil }
         var request = URLRequest(url: url)
         request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
                          forHTTPHeaderField: "User-Agent")
