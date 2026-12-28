@@ -92,6 +92,7 @@ enum YahooShareParser {
         guard let first = legs.first, let last = legs.last else { return nil }
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "ja_JP")
+        fmt.timeZone = TimeZone(identifier: "Asia/Tokyo")
         fmt.dateFormat = "HH:mm"
         return RouteCandidate(
             departText: fmt.string(from: first.stopDates.first ?? now),
@@ -180,6 +181,7 @@ enum YahooShareParser {
         }
         guard let first = legs.first, let last = legs.last else { return nil }
         let fmt = DateFormatter()
+        fmt.timeZone = TimeZone(identifier: "Asia/Tokyo")
         fmt.dateFormat = "HH:mm"
         return RouteCandidate(
             departText: fmt.string(from: first.stopDates.first ?? Date()),
