@@ -20,11 +20,15 @@ struct TransitLiveActivity: Widget {
                 Image(systemName: "tram.fill")
                     .foregroundStyle(.green)
             } compactTrailing: {
-                Text("あと\(context.state.remainingStops)駅")
-                    .font(.caption.bold())
+                HStack(spacing: 2) {
+                    Text("あと").font(.caption2)
+                    Text(context.state.arrivalDate, style: .timer)
+                        .font(.caption.bold())
+                        .monospacedDigit()
+                }
             } minimal: {
-                Text("\(context.state.remainingStops)")
-                    .font(.caption.bold())
+                Image(systemName: "tram.fill")
+                    .foregroundStyle(.green)
             }
             .widgetURL(URL(string: context.attributes.routeURL))
         }
@@ -72,36 +76,25 @@ private struct LockScreenView: View {
                 StationDiagram(
                     stations: context.state.stations,
                     nextIndex: context.state.nextIndex,
-                    alightStation: context.state.alightStation
+                    alightStation: context.state.alightStation,
+                    progress: context.state.progress
                 )
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("次は").font(.subheadline)
                     Text(nextStation).font(.title2.bold())
                     Spacer()
-                    Text(context.state.arrivalDate, style: .time)
-                        .font(.subheadline)
-                    Text("着").font(.caption)
+                    Text("あと").font(.subheadline)
+                    Text(context.state.arrivalDate, style: .timer)
+                        .font(.title3.bold())
+                        .monospacedDigit()
                 }
                 StationDiagram(
                     stations: context.state.stations,
                     nextIndex: context.state.nextIndex,
-                    alightStation: context.state.alightStation
+                    alightStation: context.state.alightStation,
+                    progress: context.state.progress
                 )
-                if let transfer = context.state.transferLine {
-                    HStack(spacing: 4) {
-                        Text("\(context.state.alightStation)で乗り換え")
-                        Text(transfer)
-                        if let platform = context.state.transferPlatform {
-                            Text("\(platform)番線")
-                        }
-                        if let depart = context.state.transferDepartDate {
-                            Text(depart, style: .time)
-                            Text("発")
-                        }
-                    }
-                    .font(.caption.bold())
-                }
                 if let delay = context.state.delayText {
                     Text(delay).font(.caption.bold()).foregroundStyle(.red)
                 }
@@ -135,11 +128,14 @@ private struct ExpandedView: View {
                 }
             }
             HStack(spacing: 4) {
-                Text(context.state.arrivalDate, style: .time)
-                Text("着")
-                Text("あと\(context.state.remainingStops)駅")
+                Text("次は").font(.caption)
+                Text(nextStationName).font(.subheadline.bold())
+                Spacer()
+                Text("あと").font(.caption)
+                Text(context.state.arrivalDate, style: .timer)
+                    .font(.subheadline.bold())
+                    .monospacedDigit()
             }
-            .font(.caption)
             StationDiagram(
                 stations: context.state.stations,
                 nextIndex: context.state.nextIndex,
@@ -148,6 +144,14 @@ private struct ExpandedView: View {
         }
         .padding(.horizontal, 8)
     }
+
+    private var nextStationName: String {
+        let stations = context.state.stations
+        guard stations.indices.contains(context.state.nextIndex) else {
+            return context.state.alightStation
+        }
+        return stations[context.state.nextIndex]
+    }
 }
 
 /// 駅名を縦書きで並べ、路線の線・停車駅の丸・現在位置の矢印を描く。
@@ -155,6 +159,7 @@ private struct StationDiagram: View {
     let stations: [String]
     let nextIndex: Int
     let alightStation: String
+    var progress: Double = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -171,8 +176,8 @@ private struct StationDiagram: View {
                 ForEach(Array(stations.enumerated()), id: \.offset) { index, name in
                     VStack(spacing: 2) {
                         Text(name.map(String.init).joined(separator: "\n"))
-                            .font(.system(size: 10, weight: name == alightStation ? .bold : .regular))
-                            .foregroundStyle(name == alightStation ? .green : .primary)
+                            .font(.system(size: 10, weight: (name == alightStation || index == nextIndex) ? .heavy : .regular))
+                            .foregroundStyle(name == alightStation ? .green : .black)
                             .multilineTextAlignment(.center)
                             .frame(height: 48, alignment: .bottom)
                         Circle()
@@ -187,7 +192,7 @@ private struct StationDiagram: View {
                 Image(systemName: "arrowtriangle.right.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(.red)
-                    .offset(x: step * CGFloat(nextIndex) - step / 2, y: 50)
+                    .offset(x: geo.size.width * CGFloat(progress) - 6, y: 50)
             }
         }
         .frame(height: 68)

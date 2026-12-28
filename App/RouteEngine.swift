@@ -1,6 +1,8 @@
 import ActivityKit
 import CoreLocation
 import Foundation
+import UIKit
+import UserNotifications
 
 struct RouteLeg {
     var lineLabel: String
@@ -65,7 +67,8 @@ final class RouteEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
     override init() {
         super.init()
         locationManager.delegate = self
-        locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        locationManager.distanceFilter = 5
         locationManager.allowsBackgroundLocationUpdates = true
         locationManager.pausesLocationUpdatesAutomatically = false
     }
@@ -82,11 +85,11 @@ final class RouteEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
             finalStation: route.legs.last?.alightStation ?? "")
         activity = try? Activity.request(
             attributes: attributes,
-            content: ActivityContent(state: currentState(), staleDate: Date().addingTimeInterval(180)),
+            content: ActivityContent(state: currentState(), staleDate: Date().addingTimeInterval(30)),
             pushType: nil // 無料Apple IDではプッシュ通知が使えないため端末内更新のみ
         )
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
         // 遅延チェックは別系統: 5分ごとに運行情報を確認する
@@ -95,9 +98,31 @@ final class RouteEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
             Task { @MainActor in await self?.checkDelay() }
         }
         Task { await checkDelay() }
+        scheduleVibrationAlerts(route: route)
+    }
+
+    /// 乗換駅・目的駅の到着2分前に、音なし・バイブのみの通知を予約する。
+    private func scheduleVibrationAlerts(route: RouteCandidate) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert]) { _, _ in }
+        center.removePendingNotificationRequests(withIdentifiers: (0..<10).map { "vibe-\($0)" })
+        for (index, leg) in route.legs.enumerated() {
+            let fireDate = leg.arriveDate.addingTimeInterval(-120)
+            let interval = fireDate.timeIntervalSinceNow
+            guard interval > 1 else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = "まもなく\(leg.alightStation)駅"
+            content.body = index + 1 < route.legs.count ? "乗り換え駅に到着します" : "目的駅に到着します"
+            content.sound = nil // 音なし。バイブのみ（端末のバイブ設定に従う）
+            content.interruptionLevel = .timeSensitive
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+            center.add(UNNotificationRequest(identifier: "vibe-\(index)", content: content, trigger: trigger))
+        }
     }
 
     func stop() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: (0..<10).map { "vibe-\($0)" })
         timer?.invalidate()
         delayTimer?.invalidate()
         locationManager.stopUpdatingLocation()
@@ -139,6 +164,20 @@ final class RouteEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
         return max(0, route.legs.count - 1)
     }
 
+    /// 駅間の現在位置を時刻で補間する（0=出発駅、1=降車駅）。
+    private func progressFraction(leg: RouteLeg, now: Date) -> Double {
+        let dates = leg.stopDates
+        guard dates.count > 1 else { return 0 }
+        if now <= dates[0] { return 0 }
+        if now >= dates[dates.count - 1] { return 1 }
+        for i in 1..<dates.count where now < dates[i] {
+            let span = dates[i].timeIntervalSince(dates[i - 1])
+            let frac = span > 0 ? now.timeIntervalSince(dates[i - 1]) / span : 0
+            return (Double(i - 1) + frac) / Double(dates.count - 1)
+        }
+        return 1
+    }
+
     private func currentLeg() -> RouteLeg? {
         route?.legs[safe: currentLegIndex()]
     }
@@ -148,7 +187,7 @@ final class RouteEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
         let state = currentState()
         Task {
             await activity.update(
-                ActivityContent(state: state, staleDate: Date().addingTimeInterval(180)))
+                ActivityContent(state: state, staleDate: Date().addingTimeInterval(30)))
         }
         if state.phase == "arrived" {
             timer?.invalidate()
@@ -197,7 +236,8 @@ final class RouteEngine: NSObject, ObservableObject, CLLocationManagerDelegate {
             transferPlatform: isTransferNext ? nextLeg?.platform : nil,
             transferDepartDate: isTransferNext ? nextLeg?.departDate : nil,
             gpsActive: lastLocation != nil,
-            delayText: delayInfo?.isDelayed == true ? delayInfo?.message : nil)
+            delayText: delayInfo?.isDelayed == true ? delayInfo?.message : nil,
+            progress: progressFraction(leg: leg, now: now))
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
